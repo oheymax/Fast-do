@@ -1,0 +1,54 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เด้งโดเนท</title>
+<link href="https://fonts.googleapis.com/css2?family=Chonburi&family=Mitr&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font:17px Mitr,sans-serif;background:#1b0b3a;color:#fff;overflow-wrap:anywhere}
+main{max-width:420px;margin:auto;padding:20px;display:grid;gap:12px}
+h1{font-family:Chonburi,serif;color:#ffc83d;text-align:center}
+input,button{font:inherit;padding:12px;border-radius:12px;border:0;min-width:0}
+button{background:#d81b55;color:#fff}
+a{color:#ffe27a}
+body.ov{background:transparent}
+#card{position:fixed;top:12%;left:50%;width:min(80vw,520px);translate:-50% 0;scale:0;transition:scale .5s cubic-bezier(.2,1.7,.4,1);background:#fff6d8;color:#1b0b3a;border:6px solid #ffb300;border-radius:20px;padding:16px;text-align:center}
+#card.on{scale:1}
+#card b{display:block;font:1.6rem Chonburi,serif}
+</style>
+<body><main></main><div id="card" hidden><b></b><span></span></div>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.js"></script>
+<script>
+const $=s=>document.querySelector(s),q=new URLSearchParams(location.search),db=q.get('db'),room=q.get('room'),main=$('main');
+if(!db||!room){
+ main.innerHTML='<h1>ตั้งค่าห้อง</h1><input id="u" placeholder="ลิงก์ฐานข้อมูล Firebase"><button>สร้างลิงก์</button><p id="out"></p>';
+ $('button').onclick=()=>{
+  const u=$('#u').value.trim();if(!u.startsWith('https://'))return $('#u').focus();
+  const base=`${location.pathname}?db=${encodeURIComponent(u)}&room=${crypto.randomUUID().slice(0,8)}`;
+  $('#out').innerHTML=`<a href="${base}">หน้าคนดู</a><br><br><a href="${base}&overlay">หน้าจอสตรีม</a>`;
+ };
+}else{
+ firebase.initializeApp({databaseURL:db});
+ const ref=firebase.database().ref('rooms/'+room);
+ if(q.has('overlay'))overlay(ref);else viewer(ref);
+}
+function viewer(ref){
+ main.innerHTML='<h1>ส่งโดเนททดลอง</h1><input id="who" placeholder="ชื่อ" maxlength="30"><input id="msg" placeholder="ข้อความ" maxlength="120"><input id="n" type="number" min="1" value="50"><button>ส่ง</button><p id="st">ไม่มีการตัดเงินจริง</p>';
+ $('button').onclick=async()=>{
+  const n=Math.floor(+$('#n').value);if(!(n>0))return;
+  try{await ref.push({who:$('#who').value.trim()||'ไม่ออกนาม',msg:$('#msg').value.trim(),n});$('#st').textContent='ส่งแล้ว';$('#msg').value=''}
+  catch{$('#st').textContent='ส่งไม่ได้ ตรวจลิงก์ฐานข้อมูลและ Rules'}
+ };
+}
+function overlay(ref){
+ document.body.className='ov';main.remove();
+ const card=$('#card'),queue=[];let busy=false;card.hidden=false;
+ function next(){
+  if(busy||!queue.length)return;busy=true;
+  const d=queue.shift();
+  $('#card b').textContent=`${d.who} โดเนท ${Number(d.n).toLocaleString()} บาท`;
+  $('#card span').textContent=d.msg;card.classList.add('on');window.confetti?.({particleCount:120,spread:90});
+  setTimeout(()=>{card.classList.remove('on');setTimeout(()=>{busy=false;next()},600)},5000);
+ }
+ ref.orderByKey().startAt(ref.push().key).on('child_added',s=>{queue.push(s.val());next()});
+}
+</script>
