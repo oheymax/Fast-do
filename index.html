@@ -19,7 +19,7 @@ body.ov{background:transparent}
 .quick button{background:#fff6d8;color:#1b0b3a}
 #card i{display:block;width:60px;height:60px;margin:0 auto 6px;border-radius:50%;background:#ffd23f;border:7px double #e09200;animation:spin 1s linear infinite}
 @keyframes spin{50%{transform:scaleX(.1)}}
-#hint{position:fixed;bottom:12px;left:12px;font-size:.85rem;background:#1b0b3a;padding:6px 12px;border-radius:10px}
+#hint{position:fixed;top:50%;left:12px;font-size:.85rem;background:#1b0b3a;padding:6px 12px;border-radius:10px}
 </style>
 <body><main></main><div id="card" hidden><i></i><b></b><span></span></div>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
@@ -51,13 +51,14 @@ function viewer(ref){
 function overlay(ref){
  document.body.className='ov';main.remove();
  const card=$('#card'),queue=[];let busy=false;card.hidden=false;
+ try{navigator.audioSession.type='playback'}catch{}
  const ac=new AudioContext();
- if(!window.obsstudio&&ac.state!=='running'){
-  document.body.insertAdjacentHTML('beforeend','<div id="hint">แตะจอเพื่อเปิดเสียง</div>');
-  document.addEventListener('click',()=>{ac.resume();$('#hint')?.remove()});
+ if(!window.obsstudio){
+  document.body.insertAdjacentHTML('beforeend','<button id="hint">🔊 แตะเพื่อทดสอบเสียง</button>');
+  $('#hint').onclick=()=>beep(100);
  }
- function beep(n){
-  if(ac.state!=='running')return;
+ async function beep(n){
+  try{await ac.resume()}catch{}
   [523,659,784,1047,1319].slice(0,n>=500?5:n>=100?4:3).forEach((f,i)=>{
    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.11;
    o.frequency.value=f;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);
