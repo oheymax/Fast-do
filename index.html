@@ -12,8 +12,16 @@ body.ov{background:transparent}
 #card{position:fixed;top:12%;left:50%;width:min(80vw,520px);translate:-50% 0;scale:0;transition:scale .5s cubic-bezier(.2,1.7,.4,1);background:#fff6d8;color:#1b0b3a;border:6px solid #ffb300;border-radius:20px;padding:16px;text-align:center}
 #card.on{scale:1}
 #card b{display:block;font:1.6rem Chonburi,serif}
+body{background:radial-gradient(circle at 50% 110%,#b3123f,#1b0b3a 65%) fixed;min-height:100vh}
+main{border:8px dotted #ffe27a;border-radius:24px;margin-top:12px;filter:drop-shadow(0 0 3px #ffb300)}
+body.ov{background:transparent}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.quick button{background:#fff6d8;color:#1b0b3a}
+#card i{display:block;width:60px;height:60px;margin:0 auto 6px;border-radius:50%;background:#ffd23f;border:7px double #e09200;animation:spin 1s linear infinite}
+@keyframes spin{50%{transform:scaleX(.1)}}
+#hint{position:fixed;bottom:12px;left:12px;font-size:.85rem;background:#1b0b3a;padding:6px 12px;border-radius:10px}
 </style>
-<body><main></main><div id="card" hidden><b></b><span></span></div>
+<body><main></main><div id="card" hidden><i></i><b></b><span></span></div>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.js"></script>
@@ -32,8 +40,9 @@ if(!db||!room){
  if(q.has('overlay'))overlay(ref);else viewer(ref);
 }
 function viewer(ref){
- main.innerHTML='<h1>ส่งโดเนททดลอง</h1><input id="who" placeholder="ชื่อ" maxlength="30"><input id="msg" placeholder="ข้อความ" maxlength="120"><input id="n" type="number" min="1" value="50"><button>ส่ง</button><p id="st">ไม่มีการตัดเงินจริง</p>';
- $('button').onclick=async()=>{
+ main.innerHTML='<h1>ส่งโดเนททดลอง</h1><input id="who" placeholder="ชื่อ" maxlength="30"><input id="msg" placeholder="ข้อความ" maxlength="120"><div class="quick"><button>20</button><button>50</button><button>100</button><button>500</button></div><input id="n" type="number" min="1" value="50"><button>ส่ง</button><p id="st">ไม่มีการตัดเงินจริง</p>';
+ document.querySelectorAll('.quick button').forEach(b=>b.onclick=()=>$('#n').value=b.textContent);
+ $('main>button').onclick=async()=>{
   const n=Math.floor(+$('#n').value);if(!(n>0))return;
   try{await ref.push({who:$('#who').value.trim()||'ไม่ออกนาม',msg:$('#msg').value.trim(),n});$('#st').textContent='ส่งแล้ว';$('#msg').value=''}
   catch{$('#st').textContent='ส่งไม่ได้ ตรวจลิงก์ฐานข้อมูลและ Rules'}
@@ -42,11 +51,24 @@ function viewer(ref){
 function overlay(ref){
  document.body.className='ov';main.remove();
  const card=$('#card'),queue=[];let busy=false;card.hidden=false;
+ const ac=new AudioContext();
+ if(!window.obsstudio&&ac.state!=='running'){
+  document.body.insertAdjacentHTML('beforeend','<div id="hint">แตะจอเพื่อเปิดเสียง</div>');
+  document.addEventListener('click',()=>{ac.resume();$('#hint')?.remove()});
+ }
+ function beep(n){
+  if(ac.state!=='running')return;
+  [523,659,784,1047,1319].slice(0,n>=500?5:n>=100?4:3).forEach((f,i)=>{
+   const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.11;
+   o.frequency.value=f;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);
+   o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.3);
+  });
+ }
  function next(){
   if(busy||!queue.length)return;busy=true;
   const d=queue.shift();
   $('#card b').textContent=`${d.who} โดเนท ${Number(d.n).toLocaleString()} บาท`;
-  $('#card span').textContent=d.msg;card.classList.add('on');window.confetti?.({particleCount:120,spread:90});
+  $('#card span').textContent=d.msg;card.classList.add('on');beep(d.n);window.confetti?.({particleCount:120,spread:90});
   setTimeout(()=>{card.classList.remove('on');setTimeout(()=>{busy=false;next()},600)},5000);
  }
  ref.orderByKey().startAt(ref.push().key).on('child_added',s=>{queue.push(s.val());next()});
